@@ -45,4 +45,8 @@ jobs:
           FORECASTER_MODEL: ${{ vars.FORECASTER_MODEL }}
           PARSER_MODEL: ${{ vars.PARSER_MODEL }}
           RESEARCHER_MODEL: ${{ vars.RESEARCHER_MODEL }}
-          PREDICTIONS_PER_REPORT: ${{ vars.PREDICTIONS_PER_REPORT }}
+          # Test defaults sized for the free Gemini tier (20 requests a day per model):
+          # 1 question, 1 forecast, no search. Override with these repository variables.
+          PREDICTIONS_PER_REPORT: ${{ vars.TEST_PREDICTIONS_PER_REPORT || '1' }}
+          TEST_MAX_QUESTIONS: ${{ vars.TEST_MAX_QUESTIONS || '1' }}
+          GEMINI_SEARCH: ${{ vars.GEMINI_SEARCH || 'off' }}

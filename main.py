@@ -88,7 +88,8 @@ def build_llms() -> dict | None:
                 temperature=0,
                 timeout=180,
                 allowed_tries=3,
-                tools=[{"googleSearch": {}}],
+                # Google Search grounding; GEMINI_SEARCH=off saves free-tier quota
+                **({"tools": [{"googleSearch": {}}]} if _env("GEMINI_SEARCH", "on") != "off" else {}),
             )
         )
     else:
@@ -891,11 +892,23 @@ if __name__ == "__main__":
         # the recommended target for smoke-testing your bot.
         # https://www.metaculus.com/tournament/bot-testing-area/
         template_bot.skip_previously_forecasted_questions = False
-        forecast_reports = asyncio.run(
-            template_bot.forecast_on_tournament(
-                "bot-testing-area", return_exceptions=True
+        max_questions = _env("TEST_MAX_QUESTIONS")
+        if max_questions and max_questions.isdigit() and int(max_questions) > 0:
+            # Small smoke test (e.g. on the free Gemini tier, 20 requests a day
+            # per model): binary questions first, then the first N.
+            test_questions = client.get_all_open_questions_from_tournament("bot-testing-area")
+            test_questions.sort(key=lambda q: not isinstance(q, BinaryQuestion))
+            forecast_reports = asyncio.run(
+                template_bot.forecast_questions(
+                    test_questions[: int(max_questions)], return_exceptions=True
+                )
             )
-        )
+        else:
+            forecast_reports = asyncio.run(
+                template_bot.forecast_on_tournament(
+                    "bot-testing-area", return_exceptions=True
+                )
+            )
 
     template_bot.log_report_summary(forecast_reports)
     print_run_summary_banner(
