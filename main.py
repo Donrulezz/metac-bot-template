@@ -206,6 +206,32 @@ class FallTemplateBot2026(ForecastBot):
     ##################################### RESEARCH #####################################
 
     async def run_research(self, question: MetaculusQuestion) -> str:
+        # Never lose a question because research failed (quota, outage, search
+        # tool not available on the key): fall back to the forecaster model
+        # without tools, and finally to no research at all.
+        try:
+            return await self._run_research_primary(question)
+        except Exception as error:
+            logger.warning(
+                f"Research failed for {question.page_url} ({type(error).__name__}: {str(error)[:300]}). "
+                "Falling back to research without a search tool."
+            )
+        try:
+            fallback_prompt = self._get_research_prompt(question, "fallback")
+            research = await self.get_llm("default", "llm").invoke(
+                fallback_prompt
+                + "\n\nYou have no web access right now. Say so, then give only background you are confident about and the base rates that matter."
+            )
+            logger.info(f"Fallback research for URL {question.page_url}:\n{research}")
+            return research
+        except Exception as error:
+            logger.warning(
+                f"Fallback research also failed for {question.page_url} ({type(error).__name__}: {str(error)[:300]}). "
+                "Forecasting without research."
+            )
+            return "No research is available for this question. Rely on the question text, base rates and the status quo."
+
+    async def _run_research_primary(self, question: MetaculusQuestion) -> str:
         async with self._concurrency_limiter:
             research = ""
             researcher = self.get_llm("researcher")
