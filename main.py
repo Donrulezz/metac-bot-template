@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import logging
+import os
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -43,6 +44,82 @@ from forecasting_tools import (
 
 dotenv.load_dotenv()
 logger = logging.getLogger(__name__)
+
+
+##################################### MODEL CHOICE #####################################
+# Owner's setup (VolcanicCaptain-bot, Dec 2026). Models are picked from the keys
+# that are set, and every name can be overridden with a GitHub repository
+# variable (Settings -> Secrets and variables -> Actions -> Variables):
+#   FORECASTER_MODEL, PARSER_MODEL, RESEARCHER_MODEL, PREDICTIONS_PER_REPORT
+# 1) OPENROUTER_API_KEY set (Metaculus credits): cheap-per-question OpenRouter models.
+# 2) Only GEMINI_API_KEY set (free Google AI Studio tier): Gemini Flash, with
+#    Google Search grounding for research. Used for $0 practice and testing.
+# 3) Otherwise: the template's defaults.
+
+
+def _env(name: str, default: str | None = None) -> str | None:
+    value = os.getenv(name)
+    return value.strip() if value and value.strip() else default
+
+
+def build_llms() -> dict | None:
+    has_openrouter = bool(_env("OPENROUTER_API_KEY"))
+    has_gemini = bool(_env("GEMINI_API_KEY"))
+    has_asknews = bool(_env("ASKNEWS_CLIENT_ID") and _env("ASKNEWS_SECRET"))
+
+    if has_openrouter:
+        forecaster = _env("FORECASTER_MODEL", "openrouter/openai/gpt-6.1-terra")
+        parser = _env("PARSER_MODEL", "openrouter/anthropic/claude-haiku-5.5")
+        researcher_model = _env("RESEARCHER_MODEL", forecaster + ":online")
+        researcher: str | GeneralLlm = (
+            "asknews/news-summaries"
+            if has_asknews and not _env("RESEARCHER_MODEL")
+            else GeneralLlm(model=researcher_model, temperature=0, timeout=180, allowed_tries=2)
+        )
+    elif has_gemini:
+        forecaster = _env("FORECASTER_MODEL", "gemini/gemini-flash-latest")
+        parser = _env("PARSER_MODEL", "gemini/gemini-flash-lite-latest")
+        researcher_model = _env("RESEARCHER_MODEL", forecaster)
+        researcher = (
+            "asknews/news-summaries"
+            if has_asknews and not _env("RESEARCHER_MODEL")
+            else GeneralLlm(
+                model=researcher_model,
+                temperature=0,
+                timeout=180,
+                allowed_tries=3,
+                tools=[{"googleSearch": {}}],
+            )
+        )
+    else:
+        return None
+
+    return {
+        "default": GeneralLlm(model=forecaster, temperature=0.3, timeout=180, allowed_tries=3),
+        "summarizer": parser,
+        "researcher": researcher,
+        "parser": GeneralLlm(model=parser, temperature=0, timeout=120, allowed_tries=3),
+    }
+
+
+def predictions_per_report() -> int:
+    try:
+        return max(1, min(5, int(_env("PREDICTIONS_PER_REPORT", "3"))))
+    except ValueError:
+        return 3
+
+
+# Added to every forecasting prompt (lessons from past seasons' bot-maker advice).
+FORECASTING_GUIDANCE = clean_indents(
+    """
+    Ground rules:
+    - Metaculus convention: unless the research clearly shows otherwise, assume the event has not happened yet as of today; the question asks about what happens between now and the resolution date.
+    - Read the resolution criteria and fine print literally. Note the exact source, threshold and deadline. "Before date X" means strictly before X.
+    - Start from a base rate (how often similar events happen in a similar time window), then adjust for the specific evidence. Do not let one news story move you far from the base rate.
+    - Do not copy the community prediction or market prices; you may use them as one piece of evidence.
+    - Avoid extreme probabilities unless the outcome is nearly certain.
+    """
+)
 
 
 class FallTemplateBot2026(ForecastBot):
@@ -215,6 +292,8 @@ class FallTemplateBot2026(ForecastBot):
 
             Today is {datetime.now().strftime("%Y-%m-%d")}.
 
+            {FORECASTING_GUIDANCE}
+
             Before answering you write:
             (a) The time left until the outcome to the question is known.
             (b) The status quo outcome if nothing changed.
@@ -284,6 +363,8 @@ class FallTemplateBot2026(ForecastBot):
             {research}
 
             Today is {datetime.now().strftime("%Y-%m-%d")}.
+
+            {FORECASTING_GUIDANCE}
 
             Before answering you write:
             (a) The time left until the outcome to the question is known.
@@ -362,6 +443,8 @@ class FallTemplateBot2026(ForecastBot):
             {research}
 
             Today is {datetime.now().strftime("%Y-%m-%d")}.
+
+            {FORECASTING_GUIDANCE}
 
             {lower_bound_message}
             {upper_bound_message}
@@ -456,6 +539,8 @@ class FallTemplateBot2026(ForecastBot):
             {research}
 
             Today is {datetime.now().strftime("%Y-%m-%d")}.
+
+            {FORECASTING_GUIDANCE}
 
             {lower_bound_message}
             {upper_bound_message}
@@ -707,14 +792,25 @@ if __name__ == "__main__":
     # Configure the bot. The `llms=` block below is commented out to use
     # whichever default models forecasting-tools picks based on your env vars;
     # uncomment and edit to pin specific models.
+    chosen_llms = build_llms()
+    if chosen_llms:
+        logger.info(
+            "Models: forecaster=%s parser=%s researcher=%s predictions=%s",
+            GeneralLlm.to_model_name(chosen_llms["default"]),
+            GeneralLlm.to_model_name(chosen_llms["parser"]),
+            GeneralLlm.to_model_name(chosen_llms["researcher"]),
+            predictions_per_report(),
+        )
     template_bot = FallTemplateBot2026(
         research_reports_per_question=1,
-        predictions_per_research_report=5,
+        predictions_per_research_report=predictions_per_report(),
         use_research_summary_to_forecast=False,
         publish_reports_to_metaculus=publish_to_metaculus,
         folder_to_save_reports_to=None,
         skip_previously_forecasted_questions=True,
         extra_metadata_in_explanation=True,
+        llms=chosen_llms,
+        # Template example kept for reference:
         # llms={
         #     "default": GeneralLlm(
         #         model="openrouter/openai/gpt-4o",

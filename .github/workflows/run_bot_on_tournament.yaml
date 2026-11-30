@@ -14,6 +14,10 @@ concurrency:
 # Daily job to run the simple forecast bot
 jobs:
   forecast_job:
+    # Safety switch: live tournament forecasting runs only after the owner sets the
+    # repository variable LIVE_FORECASTING to "on" (Settings --> Secrets and variables
+    # --> Actions --> Variables). Until then only the Test Bot workflow is used.
+    if: ${{ vars.LIVE_FORECASTING == 'on' }}
     runs-on: ubuntu-latest # determines the machine that will run the job - keep as is
     steps: # sets up the steps that will be run in order
       # setup repository with all necessary dependencies - keep as is
@@ -42,3 +46,9 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ASKNEWS_CLIENT_ID: ${{ secrets.ASKNEWS_CLIENT_ID }}
           ASKNEWS_SECRET: ${{ secrets.ASKNEWS_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Optional model overrides (Settings --> Secrets and variables --> Actions --> Variables)
+          FORECASTER_MODEL: ${{ vars.FORECASTER_MODEL }}
+          PARSER_MODEL: ${{ vars.PARSER_MODEL }}
+          RESEARCHER_MODEL: ${{ vars.RESEARCHER_MODEL }}
+          PREDICTIONS_PER_REPORT: ${{ vars.PREDICTIONS_PER_REPORT }}

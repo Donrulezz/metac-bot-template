@@ -14,6 +14,9 @@ concurrency:
 # Daily job to run the simple forecast bot
 jobs:
   forecast_job:
+    # Off by default: the Metaculus Cup pays no bot prizes and would use up model
+    # credits. Set the repository variable CUP_FORECASTING to "on" to enable it.
+    if: ${{ vars.CUP_FORECASTING == 'on' }}
     runs-on: ubuntu-latest # determines the machine that will run the job - keep as is
     steps: # sets up the steps that will be run in order
       # setup repository with all necessary dependencies - keep as is
@@ -42,3 +45,8 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ASKNEWS_CLIENT_ID: ${{ secrets.ASKNEWS_CLIENT_ID }}
           ASKNEWS_SECRET: ${{ secrets.ASKNEWS_SECRET }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FORECASTER_MODEL: ${{ vars.FORECASTER_MODEL }}
+          PARSER_MODEL: ${{ vars.PARSER_MODEL }}
+          RESEARCHER_MODEL: ${{ vars.RESEARCHER_MODEL }}
+          PREDICTIONS_PER_REPORT: ${{ vars.PREDICTIONS_PER_REPORT }}
