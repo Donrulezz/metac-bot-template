@@ -45,8 +45,9 @@ jobs:
           FORECASTER_MODEL: ${{ vars.FORECASTER_MODEL }}
           PARSER_MODEL: ${{ vars.PARSER_MODEL }}
           RESEARCHER_MODEL: ${{ vars.RESEARCHER_MODEL }}
-          # Test defaults sized for the free Gemini tier (20 requests a day per model):
-          # 1 question, 1 forecast, no search. Override with these repository variables.
-          PREDICTIONS_PER_REPORT: ${{ vars.TEST_PREDICTIONS_PER_REPORT || '1' }}
-          TEST_MAX_QUESTIONS: ${{ vars.TEST_MAX_QUESTIONS || '1' }}
-          GEMINI_SEARCH: ${{ vars.GEMINI_SEARCH || 'off' }}
+          # Test defaults for the paid Gemini tier (Google AI Pro credits): 3 questions
+          # (one per question type), 3 forecasts each, Google Search on.
+          # For the free tier set TEST_MAX_QUESTIONS=1, TEST_PREDICTIONS_PER_REPORT=1, GEMINI_SEARCH=off.
+          PREDICTIONS_PER_REPORT: ${{ vars.TEST_PREDICTIONS_PER_REPORT || '3' }}
+          TEST_MAX_QUESTIONS: ${{ vars.TEST_MAX_QUESTIONS || '3' }}
+          GEMINI_SEARCH: ${{ vars.GEMINI_SEARCH || 'on' }}

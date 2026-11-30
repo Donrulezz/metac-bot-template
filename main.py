@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import itertools
 import logging
 import os
 from datetime import datetime, timezone
@@ -894,13 +895,23 @@ if __name__ == "__main__":
         template_bot.skip_previously_forecasted_questions = False
         max_questions = _env("TEST_MAX_QUESTIONS")
         if max_questions and max_questions.isdigit() and int(max_questions) > 0:
-            # Small smoke test (e.g. on the free Gemini tier, 20 requests a day
-            # per model): binary questions first, then the first N.
+            # Small smoke test: the first N questions, taking one of each
+            # question type in turn (binary first) so N=3 covers binary,
+            # numeric and multiple choice when the area has them.
             test_questions = client.get_all_open_questions_from_tournament("bot-testing-area")
             test_questions.sort(key=lambda q: not isinstance(q, BinaryQuestion))
+            by_type: dict[str, list] = {}
+            for question in test_questions:
+                by_type.setdefault(type(question).__name__, []).append(question)
+            mixed = [
+                question
+                for group in itertools.zip_longest(*by_type.values())
+                for question in group
+                if question is not None
+            ]
             forecast_reports = asyncio.run(
                 template_bot.forecast_questions(
-                    test_questions[: int(max_questions)], return_exceptions=True
+                    mixed[: int(max_questions)], return_exceptions=True
                 )
             )
         else:
