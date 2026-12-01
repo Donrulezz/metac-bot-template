@@ -153,9 +153,9 @@ class FallTemplateBot2026(ForecastBot):
     In this example, you can change the prompts to be whatever you want since,
     structure_output uses an LLM to intelligently reformat the output into the needed structure.
 
-    By default (i.e. 'tournament' mode), when you run this script, it will forecast on any open questions in the
-    primary bot tournament and MiniBench. If you want to forecast on only one or the other, you can remove one
-    of them from the 'tournament' mode code at the bottom of the file.
+    By default (i.e. 'tournament' mode), when you run this script, it will forecast on any open questions in
+    MiniBench. The primary seasonal bot tournament is added only when the environment variable
+    SEASONAL_FORECASTING is "on".
 
     You can experiment with what models work best with your bot by using the `llms` parameter when initializing the bot.
     You can initialize the bot with any number of models. For example,
@@ -855,8 +855,16 @@ if __name__ == "__main__":
     # Per-mode tournament URL shown in the summary banner footer. These
     # piggyback on the forecasting_tools SDK constants and need updating
     # whenever those rotate seasons.
+    # MiniBench is always forecast in 'tournament' mode; the seasonal AI
+    # tournament only with SEASONAL_FORECASTING=on (Fall 2026 is skipped
+    # because this bot joined late).
+    seasonal_forecasting = _env("SEASONAL_FORECASTING", "off") == "on"
     TOURNAMENT_URLS = {
-        "tournament": "https://www.metaculus.com/tournament/fall-futureeval-2026/",
+        "tournament": (
+            "https://www.metaculus.com/tournament/fall-futureeval-2026/"
+            if seasonal_forecasting
+            else "https://www.metaculus.com/tournament/minibench/"
+        ),
         "metaculus_cup": "https://www.metaculus.com/tournament/metaculus-cup-fall-2026/",
         "test_questions": "https://www.metaculus.com/tournament/bot-testing-area/",
     }
@@ -866,11 +874,15 @@ if __name__ == "__main__":
     # summary printers below.
     client = MetaculusClient()
     if run_mode == "tournament":
-        seasonal_tournament_reports = asyncio.run(
-            template_bot.forecast_on_tournament(
-                client.CURRENT_AI_COMPETITION_ID, return_exceptions=True
+        seasonal_tournament_reports = []
+        if seasonal_forecasting:
+            seasonal_tournament_reports = asyncio.run(
+                template_bot.forecast_on_tournament(
+                    client.CURRENT_AI_COMPETITION_ID, return_exceptions=True
+                )
             )
-        )
+        else:
+            logger.info("Seasonal AI tournament skipped (SEASONAL_FORECASTING is not 'on')")
         minibench_reports = asyncio.run(
             template_bot.forecast_on_tournament(
                 client.CURRENT_MINIBENCH_ID, return_exceptions=True

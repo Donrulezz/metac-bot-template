@@ -52,3 +52,5 @@ jobs:
           PARSER_MODEL: ${{ vars.PARSER_MODEL }}
           RESEARCHER_MODEL: ${{ vars.RESEARCHER_MODEL }}
           PREDICTIONS_PER_REPORT: ${{ vars.PREDICTIONS_PER_REPORT }}
+          # MiniBench only by default; set SEASONAL_FORECASTING to "on" to add the seasonal AI tournament.
+          SEASONAL_FORECASTING: ${{ vars.SEASONAL_FORECASTING }}
