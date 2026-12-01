@@ -58,6 +58,7 @@ Instructions for getting your METACULUS_TOKEN, OPENROUTER_API_KEY, or optional s
 To run a different script under the same workflows, edit the `uv run python main.py` line in the appropriate file under `.github/workflows/` and replace `main.py` with your script. The workflows that exist:
 - `test_bot.yaml` — manual-trigger smoke test against the bot-testing-area tournament.
 - `run_bot_on_tournament.yaml` — every 20 min on MiniBench (plus the live AIB tournament when the repository variable `SEASONAL_FORECASTING` is `on`). Runs only when `LIVE_FORECASTING` is `on`.
+- In a fork, GitHub starts the 20-minute schedule only after a new commit on `main` that follows **Enable workflow**; until then only manual runs happen.
 - `run_bot_on_metaculus_cup.yaml` — every 2 days on the Metaculus Cup.
 
 **To run `main_with_no_framework.py` via GitHub Actions instead of `main.py`:** open the workflow file you want and change `uv run python main.py` to `uv run python main_with_no_framework.py`. That's the only change required.
